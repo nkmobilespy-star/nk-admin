@@ -28,6 +28,10 @@ function AdminWorkspace() {
   const { shops, partners, messages, toasts, dismissToast } = useAdminStore();
 
   useEffect(() => {
+    if (!auth) {
+      setAuthChecking(false);
+      return;
+    }
     const unsub = onAuthStateChanged(auth, (user) => {
       const isAllowed =
         !!user &&
@@ -65,7 +69,7 @@ function AdminWorkspace() {
           setActive(sec);
         }}
         onLogout={() => {
-          signOut(auth);
+          if (auth) signOut(auth);
           setAuthenticated(false);
         }}
         pendingShops={pendingShops}

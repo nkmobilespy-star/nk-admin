@@ -1,8 +1,8 @@
-import { initializeApp, getApps } from 'firebase/app';
+import { initializeApp, getApps, FirebaseApp } from 'firebase/app';
 import { getAnalytics, isSupported } from 'firebase/analytics';
-import { getAuth } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
-import { getStorage } from 'firebase/storage';
+import { Auth, getAuth } from 'firebase/auth';
+import { Firestore, getFirestore } from 'firebase/firestore';
+import { FirebaseStorage, getStorage } from 'firebase/storage';
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || '',
@@ -16,13 +16,20 @@ const firebaseConfig = {
 export const ADMIN_ALLOWED_EMAIL = 'nkmobilespy@gmail.com';
 export const ADMIN_ALLOWED_UID = 'pBGfvael1abPL6xu6bbW0b7Xo6q1';
 
-export const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
-export const auth = getAuth(app);
-export const db = getFirestore(app);
-export const storage = getStorage(app);
+const hasConfig = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
+
+export const app: FirebaseApp | null = hasConfig
+  ? getApps().length
+    ? getApps()[0]
+    : initializeApp(firebaseConfig)
+  : null;
+
+export const auth: Auth | null = app ? getAuth(app) : null;
+export const db: Firestore = (app ? getFirestore(app) : null) as Firestore;
+export const storage: FirebaseStorage | null = app ? getStorage(app) : null;
 
 export async function initAnalytics() {
-  if (typeof window !== 'undefined' && (await isSupported())) {
+  if (app && typeof window !== 'undefined' && (await isSupported())) {
     return getAnalytics(app);
   }
   return null;

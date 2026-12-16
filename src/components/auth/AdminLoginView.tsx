@@ -17,6 +17,10 @@ export function AdminLoginView({ onLogin }: { onLogin: () => void }) {
     setError('');
     setLoading(true);
     try {
+      if (!auth) {
+        setError('Firebase is not configured. Check NEXT_PUBLIC_FIREBASE_* environment variables.');
+        return;
+      }
       const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
       const isAllowed =
         cred.user.uid === ADMIN_ALLOWED_UID ||
