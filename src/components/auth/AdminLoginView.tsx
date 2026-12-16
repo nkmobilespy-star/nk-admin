@@ -3,12 +3,45 @@
 import React, { useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import Image from 'next/image';
+import { FirebaseError } from 'firebase/app';
 import { NKButton } from '@/components/ui/NKComponents';
+
+function getLoginErrorMessage(error: unknown): string {
+  if (error instanceof Error && error.message === 'Admin access is not enabled for this account.') {
+    return 'You signed in, but this account is not authorized for NK Admin. A Firebase project administrator must grant it the role: "admin" custom claim.';
+  }
+
+  if (!(error instanceof FirebaseError)) {
+    return 'An unexpected sign-in error occurred. Check your Firebase configuration and try again.';
+  }
+
+  switch (error.code) {
+    case 'auth/invalid-credential':
+      return 'Email or password is incorrect. Check the Firebase Authentication account and try again.';
+    case 'auth/invalid-email':
+      return 'Enter a valid email address.';
+    case 'auth/user-disabled':
+      return 'This account is disabled. Contact a Firebase project administrator.';
+    case 'auth/too-many-requests':
+      return 'Too many sign-in attempts. Wait a while, then try again.';
+    case 'auth/operation-not-allowed':
+      return 'Email/password sign-in is disabled. Enable it in Firebase Authentication sign-in providers.';
+    case 'auth/network-request-failed':
+      return 'Could not reach Firebase Authentication. Check your network connection and try again.';
+    case 'auth/invalid-api-key':
+    case 'auth/api-key-not-valid':
+      return 'The Firebase API key is invalid. Check NEXT_PUBLIC_FIREBASE_API_KEY in .env.local and restart the app.';
+    default:
+      return 'Firebase sign-in failed. Check Firebase Authentication settings and try again.';
+  }
+}
 
 export function AdminLoginView({
   onLogin,
+  accessNotice = '',
 }: {
   onLogin: (email: string, password: string) => Promise<void>;
+  accessNotice?: string;
 }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -21,8 +54,8 @@ export function AdminLoginView({
     setIsSubmitting(true);
     try {
       await onLogin(email.trim(), password);
-    } catch {
-      setError('Sign-in failed. Check your credentials and admin access.');
+    } catch (error) {
+      setError(getLoginErrorMessage(error));
     } finally {
       setIsSubmitting(false);
     }
@@ -103,6 +136,11 @@ export function AdminLoginView({
           {error && (
             <p role="alert" className="text-sm text-red-700" aria-live="polite">
               {error}
+            </p>
+          )}
+          {!error && accessNotice && (
+            <p role="status" className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3" aria-live="polite">
+              {accessNotice}
             </p>
           )}
 

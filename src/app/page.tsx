@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   getIdTokenResult,
   onAuthStateChanged,
   signInWithEmailAndPassword,
   signOut,
+  type User,
 } from 'firebase/auth';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
@@ -23,7 +24,8 @@ import { StaffRbacView } from '@/components/views/StaffRbacView';
 import { SettingsView } from '@/components/views/SettingsView';
 
 function AdminWorkspace() {
-  const [accessState, setAccessState] = useState<'checking' | 'signed-out' | 'admin'>('checking');
+  const [accessState, setAccessState] = useState<'checking' | 'signed-out' | 'unauthorized' | 'verification-error' | 'admin'>('checking');
+  const [accessNotice, setAccessNotice] = useState('');
   const [active, setActive] = useState<NavSection>('dashboard');
   const [searchQuery, setSearchQuery] = useState('');
   const [shopMapDefault, setShopMapDefault] = useState(false);
@@ -31,39 +33,75 @@ function AdminWorkspace() {
 
   const { shops, partners, messages, toasts, dismissToast } = useAdminStore();
 
+  const verifyAdminAccess = useCallback(async (user: User) => {
+    setAccessState('checking');
+    try {
+      const { claims } = await getIdTokenResult(user, true);
+      if (auth.currentUser?.uid !== user.uid) return;
+      if (claims.role === 'admin') {
+        setAccessNotice('');
+        setAccessState('admin');
+        return;
+      }
+      setAccessNotice('This account signed in successfully, but it is not authorized for NK Admin. Ask a Firebase project administrator to grant this account the role: "admin" custom claim.');
+      setAccessState('unauthorized');
+    } catch {
+      if (auth.currentUser?.uid !== user.uid) return;
+      setAccessNotice('Could not verify admin access with Firebase. Check your connection and Firebase Authentication configuration, then retry.');
+      setAccessState('verification-error');
+    }
+  }, []);
+
   useEffect(() => {
     return onAuthStateChanged(auth, (user) => {
       if (!user) {
         setAccessState('signed-out');
         return;
       }
-
-      setAccessState('checking');
-      void getIdTokenResult(user, true)
-        .then(async ({ claims }) => {
-          if (claims.role === 'admin') {
-            setAccessState('admin');
-            return;
-          }
-          await signOut(auth);
-          setAccessState('signed-out');
-        })
-        .catch(async () => {
-          await signOut(auth);
-          setAccessState('signed-out');
-        });
+      void verifyAdminAccess(user);
     });
-  }, []);
+  }, [verifyAdminAccess]);
 
   const handleLogin = async (email: string, password: string) => {
-    const credential = await signInWithEmailAndPassword(auth, email, password);
-    const { claims } = await getIdTokenResult(credential.user, true);
-    if (claims.role !== 'admin') {
-      await signOut(auth);
-      throw new Error('Admin access is not enabled for this account.');
-    }
-    setAccessState('admin');
+    setAccessNotice('');
+    setAccessState('checking');
+    await signInWithEmailAndPassword(auth, email, password);
   };
+
+  const retryAccessCheck = () => {
+    if (auth.currentUser) void verifyAdminAccess(auth.currentUser);
+  };
+
+  if (accessState === 'unauthorized' || accessState === 'verification-error') {
+    const isUnauthorized = accessState === 'unauthorized';
+    return (
+      <main className="min-h-screen grid place-items-center bg-[var(--nk-background)] p-6">
+        <section className="w-full max-w-lg rounded-2xl border border-neutral-200 bg-white p-8 shadow-sm">
+          <div className={`mb-4 grid h-12 w-12 place-items-center rounded-full ${isUnauthorized ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'}`} aria-hidden="true">
+            <X size={22} />
+          </div>
+          <h1 className="text-xl font-bold text-neutral-950">
+            {isUnauthorized ? 'Admin access not enabled' : 'Could not verify access'}
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-neutral-600">{accessNotice}</p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            {!isUnauthorized && (
+              <button onClick={retryAccessCheck} className="rounded-xl bg-[#E50914] px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700">
+                Retry access check
+              </button>
+            )}
+            <button onClick={() => void signOut(auth)} className="rounded-xl border border-neutral-300 px-4 py-2.5 text-sm font-semibold text-neutral-700 hover:bg-neutral-50">
+              Sign out
+            </button>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  if (accessState === 'signed-out') {
+    return <AdminLoginView onLogin={handleLogin} accessNotice={accessNotice} />;
+  }
 
   if (accessState === 'checking') {
     return (
@@ -71,10 +109,6 @@ function AdminWorkspace() {
         Checking admin access…
       </div>
     );
-  }
-
-  if (accessState === 'signed-out') {
-    return <AdminLoginView onLogin={handleLogin} />;
   }
 
   const pendingShops = shops.filter((s) => s.status === 'under_review').length;
