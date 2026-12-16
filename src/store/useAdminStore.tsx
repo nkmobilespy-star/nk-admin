@@ -14,7 +14,7 @@ import {
   setDoc,
   updateDoc,
 } from 'firebase/firestore';
-import { auth, db, initAnalytics } from '@/lib/firebase';
+import { ADMIN_ALLOWED_EMAIL, ADMIN_ALLOWED_UID, auth, db, initAnalytics } from '@/lib/firebase';
 import {
   ActivityLog,
   ChatMessage,
@@ -302,7 +302,9 @@ export function AdminStoreProvider({ children }: { children: React.ReactNode }) 
       );
     };
 
-    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+    if (!auth) return;
+    const authInstance = auth;
+    const unsubscribeAuth = onAuthStateChanged(authInstance, (user) => {
       unsubscribers.splice(0).forEach((unsubscribe) => unsubscribe());
       setHasAdminAccess(false);
       setFirestoreConnected(false);
@@ -310,7 +312,11 @@ export function AdminStoreProvider({ children }: { children: React.ReactNode }) 
 
       void getIdTokenResult(user, true)
         .then(({ claims }) => {
-          if (disposed || auth.currentUser?.uid !== user.uid || claims.role !== 'admin') return;
+          const isAllowed =
+            claims.role === 'admin' ||
+            user.uid === ADMIN_ALLOWED_UID ||
+            user.email?.toLowerCase() === ADMIN_ALLOWED_EMAIL;
+          if (disposed || authInstance.currentUser?.uid !== user.uid || !isAllowed) return;
           setHasAdminAccess(true);
           subscribe();
         })
