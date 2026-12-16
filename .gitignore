@@ -1,0 +1,25 @@
+# Dependencies
+/node_modules/
+
+# Next.js build output
+/.next/
+/.vite/
+/out/
+/build/
+
+# Local environment files
+.env*
+!.env.example
+
+# Vercel project and build metadata
+.vercel/
+
+# TypeScript build metadata
+*.tsbuildinfo
+/next-env.d.ts
+
+# Logs and coverage
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+/coverage/
