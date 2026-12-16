@@ -6,7 +6,7 @@ import { X } from 'lucide-react';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { ADMIN_ALLOWED_EMAIL, ADMIN_ALLOWED_UID, auth } from '@/lib/firebase';
 import { AdminStoreProvider, useAdminStore } from '@/store/useAdminStore';
-import { Sidebar, NavSection } from '@/components/layout/Sidebar';
+import { NavSection } from '@/components/layout/Sidebar';
 import { Header } from '@/components/layout/Header';
 import { AdminLoginView } from '@/components/auth/AdminLoginView';
 import { DashboardView } from '@/components/views/DashboardView';
@@ -60,52 +60,75 @@ function AdminWorkspace() {
   const pendingChats = messages.filter((m) => m.actionStatus === 'pending').length;
 
   return (
-    <div className="min-h-screen flex bg-[#F4F4F4] text-[#111111]">
-      <Sidebar
-        active={active}
-        onNavigate={(sec) => {
-          setShopMapDefault(false);
-          setFleetMapDefault(false);
-          setActive(sec);
-        }}
-        onLogout={() => {
-          if (auth) signOut(auth);
-          setAuthenticated(false);
-        }}
-        pendingShops={pendingShops}
-        pendingPartners={pendingPartners}
-        pendingChats={pendingChats}
-      />
-
-      <div className="flex-1 flex flex-col min-w-0">
+    <div className="min-h-screen bg-gradient-to-br from-[#FFEAE6] via-[#F5F6FA] to-[#E8F0FE] p-2 sm:p-4 md:p-6 text-[#111111]">
+      <div className="max-w-[1460px] mx-auto min-h-[calc(100vh-3rem)] bg-white/75 backdrop-blur-xl rounded-[28px] border border-white/80 shadow-[0_24px_80px_-20px_rgba(15,23,42,0.12)] flex flex-col overflow-hidden">
         <Header
           active={active}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           unreadAlerts={pendingShops + pendingPartners + pendingChats}
-          onNavigate={setActive}
+          pendingShops={pendingShops}
+          pendingPartners={pendingPartners}
+          pendingChats={pendingChats}
+          onNavigate={(sec) => {
+            setShopMapDefault(false);
+            setFleetMapDefault(false);
+            setActive(sec);
+          }}
+          onLogout={() => {
+            if (auth) signOut(auth);
+            setAuthenticated(false);
+          }}
         />
 
-        <main className="flex-1 p-6 max-w-[1440px] w-full mx-auto">
-          {active === 'dashboard' && (
-            <DashboardView
-              onNavigate={setActive}
-              onDrillToShopMap={() => {
-                setShopMapDefault(true);
-                setActive('shops');
-              }}
-              onDrillToFleetMap={() => {
-                setFleetMapDefault(true);
-                setActive('partners');
-              }}
-            />
-          )}
-          {active === 'shops' && <ShopOwnersView defaultMapMode={shopMapDefault} />}
-          {active === 'partners' && <DeliveryPartnersView defaultMapMode={fleetMapDefault} />}
-          {active === 'chat' && <ChatManagementView />}
-          {active === 'orders' && <OrdersAnalyticsView />}
-          {active === 'staff' && <StaffRbacView />}
-          {active === 'settings' && <SettingsView />}
+        {/* Mobile/Tablet quick pill nav */}
+        <div className="lg:hidden px-4 py-2.5 border-b border-black/[0.05] flex gap-1.5 overflow-x-auto bg-white/50">
+          {(['dashboard', 'chat', 'orders', 'shops', 'partners', 'staff', 'settings'] as NavSection[]).map((sec) => (
+            <button
+              key={sec}
+              type="button"
+              onClick={() => setActive(sec)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold capitalize shrink-0 transition ${
+                active === sec ? 'bg-[#111111] text-white' : 'bg-white text-neutral-600'
+              }`}
+            >
+              {sec}
+            </button>
+          ))}
+        </div>
+
+        <main className="flex-1 p-5 md:p-7 w-full">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={active}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22 }}
+            >
+              {active === 'dashboard' && (
+                <DashboardView
+                  searchQuery={searchQuery}
+                  onSearchChange={setSearchQuery}
+                  onNavigate={setActive}
+                  onDrillToShopMap={() => {
+                    setShopMapDefault(true);
+                    setActive('shops');
+                  }}
+                  onDrillToFleetMap={() => {
+                    setFleetMapDefault(true);
+                    setActive('partners');
+                  }}
+                />
+              )}
+              {active === 'shops' && <ShopOwnersView defaultMapMode={shopMapDefault} />}
+              {active === 'partners' && <DeliveryPartnersView defaultMapMode={fleetMapDefault} />}
+              {active === 'chat' && <ChatManagementView />}
+              {active === 'orders' && <OrdersAnalyticsView />}
+              {active === 'staff' && <StaffRbacView />}
+              {active === 'settings' && <SettingsView />}
+            </motion.div>
+          </AnimatePresence>
         </main>
       </div>
 

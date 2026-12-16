@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check, X, Send, PackageCheck, Store, Bike } from 'lucide-react';
 import { useAdminStore } from '@/store/useAdminStore';
 import { NKBadge, NKButton } from '@/components/ui/NKComponents';
@@ -10,6 +10,15 @@ export function ChatManagementView() {
     useAdminStore();
   const [selectedThreadId, setSelectedThreadId] = useState<string>(shops[0]?.id || 'SH-1042');
   const [selectedType, setSelectedType] = useState<'shop' | 'partner'>('shop');
+
+  useEffect(() => {
+    if (shops.length > 0 && selectedType === 'shop' && !shops.some((s) => s.id === selectedThreadId)) {
+      const pendingShop = shops.find((s) =>
+        messages.some((m) => m.threadId === s.id && m.actionStatus === 'pending')
+      );
+      setSelectedThreadId(pendingShop?.id || shops[0].id);
+    }
+  }, [shops, messages, selectedThreadId, selectedType]);
   const [replyText, setReplyText] = useState('');
   const [declineTargetId, setDeclineTargetId] = useState<string | null>(null);
   const [declineReason, setDeclineReason] = useState('Stock unavailable at Central Warehouse');

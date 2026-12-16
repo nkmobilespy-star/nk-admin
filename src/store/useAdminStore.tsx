@@ -14,7 +14,7 @@ import {
   setDoc,
   updateDoc,
 } from 'firebase/firestore';
-import { ADMIN_ALLOWED_EMAIL, ADMIN_ALLOWED_UID, auth, db, initAnalytics } from '@/lib/firebase';
+import { ADMIN_ALLOWED_EMAIL, ADMIN_ALLOWED_UID, auth, db, initAnalytics, initWebPushNotifications } from '@/lib/firebase';
 import {
   ActivityLog,
   ChatMessage,
@@ -334,6 +334,39 @@ export function AdminStoreProvider({ children }: { children: React.ReactNode }) 
       unsubscribers.splice(0).forEach((unsubscribe) => unsubscribe());
     };
   }, [pushToast]);
+
+  // Real-time listener for all shop chat subcollections
+  useEffect(() => {
+    if (!hasAdminAccess || !auth?.currentUser) return;
+    let active = true;
+    let unsubPush: (() => void) | undefined;
+    const user = auth.currentUser;
+
+    void initWebPushNotifications((title, body) => {
+      if (active) pushToast(title, body, 'info');
+    }).then((res) => {
+      if (!active || !res) {
+        res?.unsubscribe();
+        return;
+      }
+      unsubPush = res.unsubscribe;
+      void setDoc(
+        doc(db, 'adminTokens', user.uid),
+        {
+          token: res.token,
+          uid: user.uid,
+          email: user.email || '',
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      ).catch(() => {});
+    });
+
+    return () => {
+      active = false;
+      unsubPush?.();
+    };
+  }, [hasAdminAccess, pushToast]);
 
   // Real-time listener for all shop chat subcollections
   useEffect(() => {
