@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { getIdTokenResult, onAuthStateChanged } from 'firebase/auth';
 import {
   arrayUnion,
@@ -207,10 +207,15 @@ export function AdminStoreProvider({ children }: { children: React.ReactNode }) 
   const [firestoreConnected, setFirestoreConnected] = useState(false);
   const [hasAdminAccess, setHasAdminAccess] = useState(false);
   const [toasts, setToasts] = useState<ToastAlert[]>([]);
+  const toastSeqRef = useRef(0);
 
   const pushToast = useCallback((title: string, body: string, tone: ToastAlert['tone'] = 'info') => {
-    const id = `toast-${Date.now()}`;
-    setToasts((prev) => [...prev, { id, title, body, tone }]);
+    toastSeqRef.current += 1;
+    const id = `toast-${Date.now()}-${toastSeqRef.current}`;
+    setToasts((prev) => {
+      if (prev.some((t) => t.title === title && t.body === body)) return prev;
+      return [...prev, { id, title, body, tone }];
+    });
     setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 4000);
   }, []);
 
